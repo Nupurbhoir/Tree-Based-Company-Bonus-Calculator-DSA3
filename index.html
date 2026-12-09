@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bonus Calculator — Tree DP Visualizer</title>
+<style>
+  :root{
+    --ink:#000; --paper:#fff; --mute:#5c5c5c; --faint:#9a9a9a; --line:#d6d6d6; --wash:#f4f4f4;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --sans:system-ui,-apple-system,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans)}
+  button,input,select{font:inherit;color:inherit}
+  :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+  /* ---------- header ---------- */
+  header{background:var(--ink);color:var(--paper);padding:28px clamp(16px,4vw,48px) 24px;display:grid;gap:18px}
+  .eyebrow{font:600 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:#bdbdbd}
+  h1{margin:0;font:400 clamp(30px,5vw,54px)/1.05 var(--serif);letter-spacing:-.01em}
+  h1 em{font-style:italic}
+  .lede{max-width:70ch;color:#d4d4d4;margin:0}
+  .formula{display:flex;flex-wrap:wrap;gap:10px 28px;font:13px/1.4 var(--mono);color:#fff;border-top:1px solid #444;padding-top:16px}
+  .formula span b{color:#bdbdbd;font-weight:500}
+
+  /* ---------- layout ---------- */
+  main{display:grid;grid-template-columns:minmax(290px,340px) minmax(0,1fr) minmax(290px,360px);gap:0;border-bottom:2px solid var(--ink)}
+  .col{padding:20px clamp(14px,2vw,24px) 28px;min-width:0}
+  .col + .col{border-left:2px solid var(--ink)}
+  h2{margin:0 0 12px;font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase}
+  h2 small{font-weight:400;color:var(--mute);letter-spacing:.04em;text-transform:none;margin-left:6px}
+
+  /* ---------- buttons ---------- */
+  .btn{appearance:none;background:var(--paper);border:1.5px solid var(--ink);padding:7px 12px;border-radius:0;cursor:pointer;font:600 12px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;transition:background .12s,color .12s}
+  .btn:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+  .btn.solid{background:var(--ink);color:var(--paper)}
+  .btn.solid:hover:not(:disabled){background:var(--paper);color:var(--ink)}
+  .btn:disabled{opacity:.3;cursor:not-allowed}
+  .btn.sm{padding:5px 8px;font-size:11px}
+  select.btn{padding-right:6px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+  /* ---------- editor ---------- */
+  .presets{display:grid;gap:8px;margin-bottom:14px}
+  .presets label{font:600 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+  .presets select{width:100%;padding:9px 8px}
+  table.ed{width:100%;border-collapse:collapse;font-size:13px}
+  table.ed th{font:600 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:0 4px 6px;color:var(--mute)}
+  table.ed td{padding:0;border-top:1px solid var(--line)}
+  table.ed input{width:100%;border:0;background:transparent;padding:8px 4px;border-radius:0;min-width:0}
+  table.ed input:focus{outline:2px solid var(--ink);outline-offset:-2px;background:var(--wash)}
+  table.ed tr.bad td{background:repeating-linear-gradient(45deg,#fff,#fff 5px,#e6e6e6 5px,#e6e6e6 6px)}
+  table.ed tr.bad td:first-child{box-shadow:inset 4px 0 0 var(--ink)}
+  table.ed .num{font-family:var(--mono)}
+  table.ed td.x{width:28px;text-align:center}
+  table.ed td.x button{border:0;background:transparent;cursor:pointer;font:700 15px/1 var(--mono);padding:8px 6px}
+  table.ed td.x button:hover{background:var(--ink);color:#fff}
+  .hint{font-size:12px;color:var(--mute);margin:10px 0 0}
+  .errors{border:1.5px solid var(--ink);padding:10px 12px;margin-top:12px;font-size:13px;background:var(--wash)}
+  .errors b{font:700 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;display:block;margin-bottom:6px}
+  .errors ul{margin:0;padding-left:18px}
+
+  /* ---------- stage ---------- */
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .toolbar .sp{flex:1}
+  .progress{height:4px;background:var(--line);margin:0 0 10px}
+  .progress i{display:block;height:100%;background:var(--ink);width:0;transition:width .2s}
+  .phase{display:flex;justify-content:space-between;gap:10px;font:12px/1.3 var(--mono);color:var(--mute);margin-bottom:8px}
+  .phase b{color:var(--ink)}
+  .stage{border:2px solid var(--ink);background:var(--paper);background-image:radial-gradient(#cfcfcf 1px,transparent 1.2px);background-size:18px 18px;overflow:auto;min-height:340px;max-height:72vh;position:relative}
+  .stage svg{display:block;margin:0 auto}
+  .empty{padding:60px 20px;text-align:center;color:var(--mute);font-family:var(--serif);font-size:18px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-size:12px;color:var(--mute)}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .sw{width:22px;height:14px;border:1.5px solid var(--ink);display:inline-block}
+  .sw.take{background:var(--ink)}
+  .sw.skip{background:repeating-linear-gradient(45deg,#fff,#fff 3px,#8a8a8a 3px,#8a8a8a 4px)}
+  .sw.todo{border-style:dashed;border-color:var(--faint)}
+  .sw.cur{outline:2px solid var(--ink);outline-offset:2px}
+
+  /* svg text */
+  .nm{font:700 13px var(--sans)}
+  .bn{font:12px var(--mono)}
+  .pill{font:11px var(--mono)}
+  .halo{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+
+  /* ---------- right column ---------- */
+  .answer{border:2px solid var(--ink);padding:16px 16px 14px;margin-bottom:18px}
+  .answer .k{font:600 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+  .answer .v{font:400 64px/1 var(--serif);letter-spacing:-.02em;margin:8px 0 10px;word-break:break-all}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;min-height:28px}
+  .chip{background:var(--ink);color:var(--paper);font:12px/1 var(--mono);padding:6px 8px}
+  .chip i{font-style:normal;color:#bdbdbd;margin-left:6px}
+  .none{color:var(--mute);font-size:13px}
+  .explain{border:1.5px solid var(--ink);padding:14px;margin-bottom:18px;min-height:150px;background:var(--wash)}
+  .explain p{margin:0 0 8px}
+  .explain code{display:block;font:12.5px/1.55 var(--mono);background:var(--paper);border:1px solid var(--line);padding:6px 8px;margin:6px 0;overflow-wrap:anywhere}
+  .explain .verdict{font-weight:700}
+  table.dp{width:100%;border-collapse:collapse;font:12.5px var(--mono)}
+  table.dp th{font:600 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;text-align:right;padding:0 6px 6px;color:var(--mute)}
+  table.dp th:first-child,table.dp td:first-child{text-align:left}
+  table.dp td{text-align:right;padding:6px;border-top:1px solid var(--line)}
+  table.dp tr.now td{background:var(--ink);color:var(--paper)}
+  table.dp td.best{font-weight:800;text-decoration:underline}
+  .dpwrap{max-height:280px;overflow:auto;border:1.5px solid var(--ink);padding:10px}
+
+  /* ---------- lower sections ---------- */
+  section.band{padding:28px clamp(16px,4vw,48px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+  section.band h3{font:400 28px/1.1 var(--serif);margin:0 0 10px}
+  section.band p{margin:0 0 10px;color:#222;max-width:62ch}
+  table.runs{width:100%;border-collapse:collapse;font:12.5px var(--mono);margin-top:14px}
+  table.runs th{font:600 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;text-align:right;padding:0 6px 6px;color:var(--mute)}
+  table.runs th:first-child,table.runs td:first-child{text-align:left}
+  table.runs td{text-align:right;padding:6px;border-top:1px solid var(--line)}
+  .bars{margin-top:6px}
+  .bar{display:flex;align-items:center;gap:8px;font:11px var(--mono);margin:3px 0}
+  .bar i{display:block;height:9px;background:var(--ink)}
+  .cplx{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font:13px var(--mono);border:2px solid var(--ink);padding:14px 16px;margin-top:12px}
+  .cplx b{font-weight:700}
+  footer{padding:18px clamp(16px,4vw,48px) 30px;font:12px var(--mono);color:var(--mute);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+
+  @media (max-width:1100px){
+    main{grid-template-columns:1fr}
+    .col + .col{border-left:0;border-top:2px solid var(--ink)}
+    section.band{grid-template-columns:1fr}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Case Study 17 · Data Structures &amp; Algorithm – III · Tree DP</div>
+  <h1>Company <em>Bonus</em> Calculator</h1>
+  <p class="lede">Pick employees for a bonus so that no manager and direct report are chosen together, and the total bonus is as large as possible. Edit the hierarchy, then step through the dynamic programme one subtree at a time.</p>
+  <div class="formula">
+    <span><b>include(v)</b> = bonus(v) + Σ exclude(child)</span>
+    <span><b>exclude(v)</b> = Σ max(include(child), exclude(child))</span>
+    <span><b>answer</b> = max(include(root), exclude(root))</span>
+  </div>
+</header>
+
+<main>
+  <!-- ============ LEFT: editor ============ -->
+  <div class="col" id="left">
+    <h2>1 · Hierarchy <small id="count"></small></h2>
+    <div class="presets">
+      <label for="preset">Load an example</label>
+      <select id="preset" class="btn"></select>
+    </div>
+    <table class="ed" aria-label="Employee table">
+      <thead><tr><th style="width:15%">ID</th><th>Name</th><th style="width:19%">Bonus</th><th style="width:20%">Mgr ID</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="add">+ Employee</button>
+      <button class="btn" id="export">Export JSON</button>
+      <button class="btn" id="import">Import JSON</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="hint">Leave <b>Mgr ID</b> empty for the top of the company. More than one empty cell gives several independent teams (a forest) — the algorithm handles that too. Deleting someone re-attaches their reports to their manager.</p>
+    <div id="errors" class="errors" hidden></div>
+  </div>
+
+  <!-- ============ CENTRE: stage ============ -->
+  <div class="col" id="mid">
+    <h2>2 · Walkthrough <small>bottom-up DP, then top-down reconstruction</small></h2>
+    <div class="toolbar" role="toolbar" aria-label="Playback controls">
+      <button class="btn sm" id="bReset">Reset</button>
+      <button class="btn sm" id="bPrev">&larr; Prev</button>
+      <button class="btn sm solid" id="bPlay">Play</button>
+      <button class="btn sm" id="bNext">Next &rarr;</button>
+      <button class="btn sm" id="bEnd">Result</button>
+      <span class="sp"></span>
+      <select id="speed" class="btn sm" aria-label="Playback speed">
+        <option value="1400">Slow</option><option value="800" selected>Normal</option><option value="350">Fast</option>
+      </select>
+      <button class="btn sm" id="zOut" aria-label="Zoom out">−</button>
+      <button class="btn sm" id="zIn" aria-label="Zoom in">+</button>
+      <button class="btn sm" id="zFit">Fit</button>
+    </div>
+    <div class="progress"><i id="bar"></i></div>
+    <div class="phase"><span id="phase"></span><span id="stepno"></span></div>
+    <div class="stage" id="stage"></div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="sw todo"></i>not visited</span>
+      <span><i class="sw"></i>subtree solved</span>
+      <span><i class="sw take"></i>selected for bonus</span>
+      <span><i class="sw skip"></i>not selected</span>
+      <span><i class="sw cur"></i>current step</span>
+      <span>dashed edge = report blocked by selected manager</span>
+    </div>
+    <p class="hint">Shortcuts: <b>←</b> / <b>→</b> step, <b>Space</b> play or pause. Under each node: <b>I</b> = include (node taken), <b>E</b> = exclude (node skipped); the larger one is the subtree's best.</p>
+  </div>
+
+  <!-- ============ RIGHT: result ============ -->
+  <div class="col" id="right">
+    <h2>3 · Result</h2>
+    <div class="answer" aria-live="polite">
+      <div class="k">Maximum total bonus</div>
+      <div class="v" id="total">–</div>
+      <div class="k" style="margin-bottom:8px">Selected employees <span id="sel-n"></span></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <h2>This step</h2>
+    <div class="explain" id="explain" aria-live="polite"></div>
+    <h2>DP table <small>filled in post-order</small></h2>
+    <div class="dpwrap"><table class="dp" id="dp"></table></div>
+  </div>
+</main>
+
+<section class="band">
+  <div>
+    <h3>Stress test in your browser</h3>
+    <p>The same algorithm, using flat typed arrays and an explicit stack (no recursion), on up to a million employees. A chain a million levels deep is the worst case for recursion; here it simply works. Each run also checks that no manager–report pair is selected and that the selection really adds up to the reported total.</p>
+    <div class="row">
+      <select id="sN" class="btn"><option value="1000">1,000</option><option value="10000">10,000</option><option value="100000" selected>100,000</option><option value="500000">500,000</option><option value="1000000">1,000,000</option></select>
+      <select id="sShape" class="btn"><option value="random">Random tree</option><option value="chain">Chain (deepest)</option><option value="star">Star (widest)</option><option value="binary">Binary tree</option></select>
+      <button class="btn solid" id="sRun">Run</button>
+      <button class="btn" id="sClear">Clear</button>
+    </div>
+    <table class="runs"><thead><tr><th>Shape</th><th>N</th><th>Time</th><th>ns / node</th><th>Valid</th></tr></thead><tbody id="runs"></tbody></table>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div>
+    <h3>Why this is the right algorithm</h3>
+    <p>Choosing a manager only constrains their direct reports, so each subtree can be solved independently and combined. Two numbers per employee — best total with them selected, best total with them skipped — are enough to rebuild any optimum without trying every subset (which would be 2<sup>N</sup>).</p>
+    <div class="cplx">
+      <b>Time</b><span>O(N) — every employee and every manager–report link is touched a constant number of times</span>
+      <b>Space</b><span>O(N) — two numbers per employee plus the traversal stack (O(height) when recursive)</span>
+      <b>Brute force</b><span>O(2<sup>N</sup> · N)</span>
+    </div>
+  </div>
+</section>
+
+<footer><span>Tree DP · include / exclude states · iterative DFS</span><span>Runs entirely offline — no network, no libraries.</span></footer>
+
+<script>
+"use strict";
+/* ===================================================================
+   Core algorithm — flat arrays, iterative, O(N) time and space
+   =================================================================== */
+function solve(n, parent, bonus){
+  const start = new Int32Array(n + 1);
+  for (let i = 0; i < n; i++) if (parent[i] >= 0) start[parent[i] + 1]++;
+  for (let i = 0; i < n; i++) start[i + 1] += start[i];
+  const fill = start.slice(0, n), kids = new Int32Array(Math.max(n, 1));
+  for (let i = 0; i < n; i++) if (parent[i] >= 0) kids[fill[parent[i]]++] = i;
+
+  // pre-order with explicit stack (parents always before children)
+  const order = new Int32Array(n), stack = new Int32Array(n);
+  let sp = 0, k = 0;
+  for (let i = n - 1; i >= 0; i--) if (parent[i] < 0) stack[sp++] = i;
+  while (sp > 0){
+    const v = stack[--sp]; order[k++] = v;
+    for (let j = start[v + 1] - 1; j >= start[v]; j--) stack[sp++] = kids[j];
+  }
+  const inc = Float64Array.from(bonus), exc = new Float64Array(n);
+  for (let t = n - 1; t >= 0; t--){                 // children are finished before parents
+    const v = order[t], p = parent[v];
+    if (p >= 0){ inc[p] += exc[v]; exc[p] += Math.max(inc[v], exc[v]); }
+  }
+  const chosen = new Uint8Array(n);
+  let total = 0;
+  for (let t = 0; t < n; t++){                      // reconstruction, top-down
+    const v = order[t], p = parent[v];
+    if (p < 0) total += Math.max(inc[v], exc[v]);
+    chosen[v] = ((p < 0 || !chosen[p]) && inc[v] > exc[v]) ? 1 : 0;
+  }
+  return {inc, exc, chosen, total};
+}
+
+/* ===================================================================
+   Validation of the editable table
+   =================================================================== */
+function validate(list){
+  const errors = [], bad = new Set(), idx = new Map(), n = list.length;
+  list.forEach((e, i) => {
+    const id = String(e.id).trim();
+    if (!id){ errors.push(`Row ${i+1}: ID is empty`); bad.add(i); return; }
+    if (idx.has(id)){ errors.push(`Row ${i+1}: duplicate ID “${id}”`); bad.add(i); } else idx.set(id, i);
+    if (!Number.isFinite(e.bonus) || e.bonus < 0){ errors.push(`Row ${i+1}: bonus must be a number ≥ 0`); bad.add(i); }
+  });
+  const parent = new Int32Array(n).fill(-1), children = Array.from({length:n}, () => []), roots = [];
+  if (!errors.length){
+    list.forEach((e, i) => {
+      const m = String(e.manager ?? "").trim();
+      if (m === ""){ roots.push(i); return; }
+      if (!idx.has(m)){ errors.push(`Row ${i+1}: manager “${m}” is not in the table`); bad.add(i); return; }
+      const p = idx.get(m);
+      if (p === i){ errors.push(`Row ${i+1}: an employee cannot be their own manager`); bad.add(i); return; }
+      parent[i] = p; children[p].push(i);
+    });
+    if (!errors.length){
+      const seen = new Uint8Array(n), st = [...roots]; let cnt = 0;
+      while (st.length){ const v = st.pop(); seen[v] = 1; cnt++; for (const c of children[v]) st.push(c); }
+      if (cnt !== n){
+        errors.push("The hierarchy contains a cycle (these rows are not reachable from any top-level manager)");
+        for (let i = 0; i < n; i++) if (!seen[i]) bad.add(i);
+      }
+    }
+  }
+  return {ok: !errors.length, errors, bad, parent, children, roots, n};
+}
+
+/* ===================================================================
+   State
+   =================================================================== */
+let emps = [], M = null, steps = [], stepIdx = 0, timer = null, zoom = 1, fit = true;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = x => Number.isInteger(x) ? String(x) : String(+x.toFixed(2));
+const MAX_VIS = 120;
+
+/* ---------- presets ---------- */
+const E = (id, name, bonus, manager = "") => ({id: String(id), name, bonus, manager: String(manager)});
+const PRESETS = {
+  "Sample company (6 people)": () => [E(1,"CEO",10),E(2,"CTO",8,1),E(3,"CFO",7,1),E(4,"Dev 1",6,2),E(5,"Dev 2",5,2),E(6,"Accountant",9,3)],
+  "Startup (12 people)": () => [E(1,"Founder",40),E(2,"Eng Lead",25,1),E(3,"Ops Lead",18,1),E(4,"Backend",22,2),E(5,"Frontend",20,2),E(6,"Mobile",15,2),E(7,"Intern A",6,4),E(8,"Intern B",9,5),E(9,"Support",14,3),E(10,"Logistics",16,3),E(11,"Analyst",12,9),E(12,"Trainee",5,10)],
+  "Chain of 7 (strict ladder)": () => [E(1,"Level 1",5),E(2,"Level 2",9,1),E(3,"Level 3",4,2),E(4,"Level 4",8,3),E(5,"Level 5",3,4),E(6,"Level 6",7,5),E(7,"Level 7",6,6)],
+  "Star: boss vs. big team": () => [E(1,"Boss",20),...[6,5,4,7,3,2].map((b,i)=>E(i+2,`Report ${i+1}`,b,1))],
+  "Boss is worth more than the team": () => [E(1,"Boss",100),...[10,20,15,30].map((b,i)=>E(i+2,`Report ${i+1}`,b,1))],
+  "Balanced binary (15 people)": () => Array.from({length:15},(_,i)=>E(i+1,`N${i+1}`,[12,7,9,4,11,6,8,5,10,3,13,2,14,1,15][i], i===0?"":((i-1)>>1)+1)),
+  "Two divisions (forest)": () => [E(1,"North Head",15),E(2,"N Mgr A",10,1),E(3,"N Mgr B",12,1),E(4,"N Rep",9,2),E(5,"South Head",8),E(6,"S Mgr",14,5),E(7,"S Rep 1",7,6),E(8,"S Rep 2",6,6)],
+  "Random (25 people)": () => { let s = 7 + Math.floor(Math.random()*1e6); const r = () => (s = (s*1664525+1013904223)>>>0)/4294967296;
+      return Array.from({length:25},(_,i)=>E(i+1,`Emp ${i+1}`,1+Math.floor(r()*30), i===0?"":1+Math.floor(r()*i))); },
+  "All bonuses equal (path of 6)": () => Array.from({length:6},(_,i)=>E(i+1,`P${i+1}`,10,i===0?"":i)),
+  "Single employee": () => [E(1,"Solo",42)]
+};
+const presetSel = $("#preset");
+Object.keys(PRESETS).forEach(k => presetSel.add(new Option(k, k)));
+presetSel.onchange = () => { emps = PRESETS[presetSel.value](); renderRows(); recompute(); };
+
+/* ---------- editor ---------- */
+function renderRows(){
+  const tb = $("#rows"); tb.innerHTML = "";
+  emps.forEach((e, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><input class="num" value="${esc(e.id)}" aria-label="ID row ${i+1}"></td>
+      <td><input value="${esc(e.name)}" aria-label="Name row ${i+1}"></td>
+      <td><input class="num" inputmode="decimal" value="${esc(e.bonus)}" aria-label="Bonus row ${i+1}"></td>
+      <td><input class="num" value="${esc(e.manager)}" aria-label="Manager ID row ${i+1}" placeholder="—"></td>
+      <td class="x"><button title="Remove" aria-label="Remove row ${i+1}">×</button></td>`;
+    const [a, b, c, d] = tr.querySelectorAll("input");
+    a.oninput = () => { e.id = a.value; recompute(); };
+    b.oninput = () => { e.name = b.value; recompute(true); };
+    c.oninput = () => { e.bonus = c.value.trim() === "" ? NaN : Number(c.value); recompute(); };
+    d.oninput = () => { e.manager = d.value; recompute(); };
+    tr.querySelector("button").onclick = () => {
+      const gone = e.id, up = e.manager;
+      emps.splice(i, 1);
+      emps.forEach(x => { if (String(x.manager).trim() === String(gone).trim()) x.manager = up; });
+      renderRows(); recompute();
+    };
+    tb.appendChild(tr);
+  });
+  $("#count").textContent = `${emps.length} employee${emps.length === 1 ? "" : "s"}`;
+}
+$("#add").onclick = () => {
+  const nums = emps.map(e => Number(e.id)).filter(Number.isFinite);
+  const id = String((nums.length ? Math.max(...nums) : 0) + 1);
+  emps.push(E(id, `Employee ${id}`, 10, emps.length ? emps[0].id : ""));
+  renderRows(); recompute();
+  $("#rows").lastElementChild.querySelectorAll("input")[1].focus();
+};
+$("#export").onclick = () => {
+  const data = emps.map(e => ({id: isNaN(+e.id) ? e.id : +e.id, name: e.name, bonus: e.bonus, manager: String(e.manager).trim() === "" ? null : (isNaN(+e.manager) ? e.manager : +e.manager)}));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: "application/json"}));
+  a.download = "company.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("#import").onclick = () => $("#file").click();
+$("#file").onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const raw = JSON.parse(await f.text());
+    if (!Array.isArray(raw)) throw new Error("expected a JSON array");
+    emps = raw.map(r => E(r.id, r.name ?? String(r.id), Number(r.bonus), r.manager ?? ""));
+    renderRows(); recompute();
+  } catch (err){ showErrors(["Could not read file: " + err.message]); }
+  ev.target.value = "";
+};
+
+/* ===================================================================
+   Recompute + steps
+   =================================================================== */
+function showErrors(list){
+  const box = $("#errors");
+  if (!list.length){ box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<b>Fix these to continue</b><ul>${list.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+}
+function recompute(nameOnly){
+  stopPlay();
+  const prevStep = stepIdx;
+  M = validate(emps);
+  [...$("#rows").children].forEach((tr, i) => tr.classList.toggle("bad", M.bad.has(i)));
+  showErrors(M.errors);
+  if (!M.ok){ M.res = null; steps = []; stepIdx = 0; draw(); return; }
+  if (M.n > MAX_VIS){
+    showErrors([`${M.n} employees is too many to draw (limit ${MAX_VIS}). Use the stress test below for big inputs.`]);
+    M.ok = false; steps = []; stepIdx = 0; draw(); return;
+  }
+  M.res = solve(M.n, M.parent, Float64Array.from(emps, e => e.bonus));
+  buildSteps();
+  stepIdx = nameOnly ? Math.min(prevStep, steps.length) : steps.length;
+  draw();
+}
+function buildSteps(){
+  const {children, roots, n} = M;
+  steps = []; M.cAt = new Int32Array(n).fill(-1); M.dAt = new Int32Array(n).fill(-1);
+  const st = []; for (let i = roots.length - 1; i >= 0; i--) st.push([roots[i], false]);
+  while (st.length){                                   // post-order for the DP phase
+    const [v, done] = st.pop();
+    if (done){ M.cAt[v] = steps.length; steps.push({k: "c", v}); }
+    else { st.push([v, true]); for (let j = children[v].length - 1; j >= 0; j--) st.push([children[v][j], false]); }
+  }
+  const s2 = [...roots].reverse();                    // pre-order for the reconstruction phase
+  while (s2.length){
+    const v = s2.pop(); M.dAt[v] = steps.length; steps.push({k: "d", v});
+    for (let j = children[v].length - 1; j >= 0; j--) s2.push(children[v][j]);
+  }
+}
+
+/* ===================================================================
+   Layout + drawing
+   =================================================================== */
+const NW = 132, NH = 50, HG = 26, VG = 92, PAD = 36;
+function layout(){
+  const {children, roots, n} = M, x = new Float64Array(n), y = new Float64Array(n);
+  let cursor = 0, maxD = 0;
+  const place = (v, d) => {
+    maxD = Math.max(maxD, d); y[v] = PAD + d * (NH + VG);
+    if (!children[v].length){ x[v] = cursor + NW / 2; cursor += NW + HG; return; }
+    children[v].forEach(c => place(c, d + 1));
+    x[v] = (x[children[v][0]] + x[children[v][children[v].length - 1]]) / 2;
+  };
+  roots.forEach(r => place(r, 0));
+  return {x, y, W: Math.max(cursor - HG, NW) + PAD * 2, H: PAD * 2 + (maxD + 1) * (NH + VG) - VG + 30, off: PAD};
+}
+function nodeState(v){
+  const dec = M.dAt[v] >= 0 && M.dAt[v] < stepIdx, com = M.cAt[v] >= 0 && M.cAt[v] < stepIdx;
+  return {dec, com, take: dec && M.res.chosen[v] === 1};
+}
+function draw(){
+  drawStage(); drawSide(); drawControls();
+}
+function drawStage(){
+  const stage = $("#stage");
+  if (!M.ok){ stage.innerHTML = `<div class="empty">${M.errors && M.errors.length ? "Fix the highlighted rows to see the tree." : "Add employees to begin."}</div>`; return; }
+  const L = layout(), {children, n, roots} = M, cur = stepIdx > 0 ? steps[stepIdx - 1] : null;
+  let g = "", nodes = "";
+  for (let v = 0; v < n; v++){
+    const sv = nodeState(v);
+    for (const c of children[v]){
+      const x1 = L.x[v] + 0 + L.off - L.off, y1 = L.y[v] + NH, x2 = L.x[c], y2 = L.y[c], my = (y1 + 34 + y2) / 2;
+      const blocked = sv.take, hot = cur && cur.k === "c" && cur.v === v;
+      g += `<path d="M${x1} ${y1} C${x1} ${my},${x2} ${my},${x2} ${y2}" fill="none" stroke="#000" stroke-width="${hot ? 3 : 1.6}" ${blocked ? 'stroke-dasharray="6 5"' : ""} opacity="${sv.com || sv.dec || hot ? 1 : .35}"/>`;
+    }
+  }
+  for (let v = 0; v < n; v++){
+    const sv = nodeState(v), cx = L.x[v], top = L.y[v], isCur = cur && cur.v === v;
+    const nm = esc(emps[v].name.length > 15 ? emps[v].name.slice(0, 14) + "…" : emps[v].name);
+    let fill = "#fff", txt = "#000", stroke = "#000", dash = "";
+    if (sv.dec && sv.take){ fill = "#000"; txt = "#fff"; }
+    if (!sv.com && !sv.dec){ stroke = "#9a9a9a"; dash = 'stroke-dasharray="4 4"'; txt = "#777"; }
+    nodes += `<g>`;
+    if (isCur) nodes += `<rect x="${cx - NW/2 - 6}" y="${top - 6}" width="${NW + 12}" height="${NH + 12}" fill="none" stroke="#000" stroke-width="2"/>`;
+    nodes += `<rect x="${cx - NW/2}" y="${top}" width="${NW}" height="${NH}" fill="${fill}" stroke="${stroke}" stroke-width="2" ${dash}/>`;
+    if (sv.dec && !sv.take) nodes += `<rect x="${cx - NW/2}" y="${top}" width="${NW}" height="${NH}" fill="url(#hatch)" stroke="#000" stroke-width="2"/>`;
+    const halo = (sv.dec && !sv.take) ? "halo" : "";
+    nodes += `<text class="nm ${halo}" x="${cx}" y="${top + 21}" text-anchor="middle" fill="${txt}">${nm}</text>`;
+    nodes += `<text class="bn ${halo}" x="${cx}" y="${top + 39}" text-anchor="middle" fill="${txt}">bonus ${esc(fmt(emps[v].bonus))}</text>`;
+    if (sv.com){
+      const I = M.res.inc[v], X = M.res.exc[v], py = top + NH + 9;
+      nodes += `<rect x="${cx - 52}" y="${py}" width="104" height="21" fill="#fff" stroke="#000" stroke-width="1.2"/>`;
+      nodes += `<text class="pill" x="${cx}" y="${py + 14.5}" text-anchor="middle"><tspan font-weight="${I > X ? 800 : 400}" ${I > X ? 'text-decoration="underline"' : ""}>I ${fmt(I)}</tspan><tspan fill="#777">  |  </tspan><tspan font-weight="${X >= I ? 800 : 400}" ${X >= I ? 'text-decoration="underline"' : ""}>E ${fmt(X)}</tspan></text>`;
+    }
+    nodes += `</g>`;
+  }
+  const defs = `<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#000" stroke-width="1.3" opacity=".4"/></pattern></defs>`;
+  const cw = stage.clientWidth || 800;
+  if (fit) zoom = Math.min(1, (cw - 4) / L.W);
+  stage.innerHTML = `<svg viewBox="0 0 ${L.W} ${L.H}" width="${Math.round(L.W * zoom)}" height="${Math.round(L.H * zoom)}" role="img" aria-label="Company hierarchy tree">${defs}<g transform="translate(0,0)">${g}${nodes}</g></svg>`;
+  const el = stage.querySelector("svg"); if (cur && !fit){ const cx = L.x[cur.v] * zoom; stage.scrollLeft = Math.max(0, cx - cw / 2); }
+}
+function drawSide(){
+  const total = $("#total"), chips = $("#chips"), exp = $("#explain"), dp = $("#dp");
+  if (!M.ok){ total.textContent = "–"; chips.innerHTML = ""; $("#sel-n").textContent = ""; exp.innerHTML = '<p class="none">Nothing to explain until the hierarchy is valid.</p>'; dp.innerHTML = ""; return; }
+  const R = M.res;
+  total.textContent = fmt(R.total);
+  const picked = []; for (let v = 0; v < M.n; v++) if (nodeState(v).take) picked.push(v);
+  const decided = steps.slice(0, stepIdx).filter(s => s.k === "d").length;
+  $("#sel-n").textContent = decided === M.n ? `(${picked.length})` : `(${decided}/${M.n} decided)`;
+  chips.innerHTML = picked.length ? picked.map(v => `<span class="chip">${esc(emps[v].name)}<i>${esc(fmt(emps[v].bonus))}</i></span>`).join("")
+                                  : `<span class="none">${decided ? "Nobody selected so far." : "Step through to see the selection being built."}</span>`;
+  exp.innerHTML = explain();
+  // DP table
+  let rows = `<thead><tr><th>Employee</th><th>include</th><th>exclude</th><th>best</th></tr></thead><tbody>`;
+  const cur = stepIdx > 0 ? steps[stepIdx - 1] : null;
+  steps.slice(0, stepIdx).filter(s => s.k === "c").forEach(s => {
+    const v = s.v, I = R.inc[v], X = R.exc[v];
+    rows += `<tr class="${cur && cur.k === "c" && cur.v === v ? "now" : ""}"><td>${esc(emps[v].name)}</td><td class="${I > X ? "best" : ""}">${fmt(I)}</td><td class="${X >= I ? "best" : ""}">${fmt(X)}</td><td>${fmt(Math.max(I, X))}</td></tr>`;
+  });
+  dp.innerHTML = rows + "</tbody>";
+  if (!stepIdx) dp.innerHTML += `<caption class="none" style="caption-side:bottom;padding-top:8px;text-align:left">Empty until the first step.</caption>`;
+}
+function explain(){
+  const R = M.res, name = v => `<b>${esc(emps[v].name)}</b>`;
+  if (stepIdx === 0) return `<p><b>Ready.</b> ${M.n} employee${M.n === 1 ? "" : "s"}. Press <b>Next</b> or <b>Play</b>.</p><p>Phase 1 solves leaves first and moves up. Phase 2 walks back down from the top and decides who is actually selected.</p>`;
+  const s = steps[stepIdx - 1], v = s.v, kids = M.children[v], I = R.inc[v], X = R.exc[v], nm = esc(emps[v].name);
+  if (s.k === "c"){
+    const incLine = kids.length ? `include(${nm}) = ${fmt(emps[v].bonus)} + ${kids.map(c => `exclude(${esc(emps[c].name)})=${fmt(R.exc[c])}`).join(" + ")} = ${fmt(I)}` : `include(${nm}) = ${fmt(emps[v].bonus)}   (no reports)`;
+    const excLine = kids.length ? `exclude(${nm}) = ${kids.map(c => `max(${fmt(R.inc[c])}, ${fmt(R.exc[c])})`).join(" + ")} = ${fmt(X)}` : `exclude(${nm}) = 0   (no reports)`;
+    const verdict = I > X ? `Taking ${nm} is better here (${fmt(I)} &gt; ${fmt(X)}).` : I === X ? `Tie at ${fmt(I)}. The code keeps ${nm} out (strict &gt;), which is still optimal.` : `Skipping ${nm} is better here (${fmt(X)} &gt; ${fmt(I)}).`;
+    return `<p><b>Phase 1 · solve subtree of</b> ${name(v)}</p><code>${incLine}</code><code>${excLine}</code><p class="verdict">${verdict}</p>`;
+  }
+  const p = M.parent[v];
+  let why;
+  if (p < 0) why = `${name(v)} has no manager. Compare include ${fmt(I)} with exclude ${fmt(X)}.`;
+  else if (R.chosen[p]) why = `Manager ${name(p)} is selected, so ${name(v)} <b>must be skipped</b>. Their ${esc("exclude")} value (${fmt(X)}) is used for the subtree below.`;
+  else why = `Manager ${name(p)} is not selected, so ${name(v)} is free. Compare include ${fmt(I)} with exclude ${fmt(X)}.`;
+  const d = R.chosen[v] ? `<p class="verdict">→ ${name(v)} is <b>selected</b> (+${fmt(emps[v].bonus)}).</p>` : `<p class="verdict">→ ${name(v)} is <b>not selected</b>.</p>`;
+  return `<p><b>Phase 2 · decide</b> ${name(v)}</p><p>${why}</p>${d}`;
+}
+function drawControls(){
+  const ok = M.ok, S = steps.length;
+  ["bReset","bPrev","bPlay","bNext","bEnd","zOut","zIn","zFit"].forEach(id => $("#" + id).disabled = !ok);
+  $("#bPrev").disabled = !ok || stepIdx === 0; $("#bReset").disabled = !ok || stepIdx === 0;
+  $("#bNext").disabled = !ok || stepIdx === S; $("#bEnd").disabled = !ok || stepIdx === S;
+  $("#bPlay").textContent = timer ? "Pause" : (stepIdx === S ? "Replay" : "Play");
+  $("#bar").style.width = ok && S ? (stepIdx / S * 100) + "%" : "0";
+  const nC = M.ok ? M.n : 0;
+  $("#phase").innerHTML = !ok ? "" : stepIdx === 0 ? "Not started" : stepIdx <= nC ? "<b>Phase 1</b> · bottom-up DP" : stepIdx < S ? "<b>Phase 2</b> · top-down selection" : "<b>Done</b> · optimal selection found";
+  $("#stepno").textContent = ok ? `step ${stepIdx} / ${S}` : "";
+}
+
+/* ---------- controls ---------- */
+function go(k){ stepIdx = Math.max(0, Math.min(steps.length, k)); draw(); }
+function stopPlay(){ if (timer){ clearInterval(timer); timer = null; } }
+function startPlay(){
+  if (!M.ok) return;
+  if (stepIdx === steps.length) stepIdx = 0;
+  stopPlay();
+  timer = setInterval(() => { if (stepIdx >= steps.length){ stopPlay(); drawControls(); return; } go(stepIdx + 1); if (stepIdx >= steps.length){ stopPlay(); drawControls(); } }, +$("#speed").value);
+  go(stepIdx + (stepIdx === 0 ? 1 : 0));
+}
+$("#bPlay").onclick = () => timer ? (stopPlay(), drawControls()) : startPlay();
+$("#bNext").onclick = () => { stopPlay(); go(stepIdx + 1); };
+$("#bPrev").onclick = () => { stopPlay(); go(stepIdx - 1); };
+$("#bReset").onclick = () => { stopPlay(); go(0); };
+$("#bEnd").onclick = () => { stopPlay(); go(steps.length); };
+$("#speed").onchange = () => { if (timer){ stopPlay(); startPlay(); } };
+$("#zIn").onclick = () => { fit = false; zoom = Math.min(2.5, zoom * 1.2); drawStage(); };
+$("#zOut").onclick = () => { fit = false; zoom = Math.max(.25, zoom / 1.2); drawStage(); };
+$("#zFit").onclick = () => { fit = true; drawStage(); };
+window.addEventListener("resize", () => { if (fit && M && M.ok) drawStage(); });
+document.addEventListener("keydown", e => {
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowRight"){ $("#bNext").click(); e.preventDefault(); }
+  else if (e.key === "ArrowLeft"){ $("#bPrev").click(); e.preventDefault(); }
+  else if (e.key === " " && e.target.tagName !== "BUTTON"){ $("#bPlay").click(); e.preventDefault(); }
+});
+
+/* ===================================================================
+   Stress test
+   =================================================================== */
+function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const runs = [];
+function stress(){
+  const n = +$("#sN").value, shape = $("#sShape").value, rnd = mulberry(2026 + n);
+  const parent = new Int32Array(n), bonus = new Float64Array(n);
+  parent[0] = -1; bonus[0] = 1 + Math.floor(rnd() * 100);
+  for (let i = 1; i < n; i++){
+    parent[i] = shape === "chain" ? i - 1 : shape === "star" ? 0 : shape === "binary" ? (i - 1) >> 1 : Math.floor(rnd() * i);
+    bonus[i] = 1 + Math.floor(rnd() * 100);
+  }
+  const t0 = performance.now(), r = solve(n, parent, bonus), ms = performance.now() - t0;
+  let ok = true, sum = 0;
+  for (let i = 0; i < n; i++){ if (r.chosen[i]){ sum += bonus[i]; if (parent[i] >= 0 && r.chosen[parent[i]]) ok = false; } }
+  if (sum !== r.total) ok = false;
+  runs.push({shape, n, ms, ok, total: r.total});
+  renderRuns();
+}
+function renderRuns(){
+  $("#runs").innerHTML = runs.map(r => `<tr><td>${r.shape}</td><td>${r.n.toLocaleString()}</td><td>${r.ms.toFixed(1)} ms</td><td>${(r.ms * 1e6 / r.n).toFixed(0)}</td><td>${r.ok ? "yes" : "NO"}</td></tr>`).join("");
+  const mx = Math.max(...runs.map(r => r.ms), 1);
+  $("#bars").innerHTML = runs.map(r => `<div class="bar"><span style="width:92px">${r.shape} ${r.n >= 1e6 ? "1M" : r.n >= 1e3 ? r.n / 1e3 + "k" : r.n}</span><i style="width:${Math.max(2, r.ms / mx * 60)}%"></i></div>`).join("");
+}
+$("#sRun").onclick = () => { $("#sRun").disabled = true; setTimeout(() => { stress(); $("#sRun").disabled = false; }, 20); };
+$("#sClear").onclick = () => { runs.length = 0; renderRuns(); };
+
+/* ---------- boot ---------- */
+emps = PRESETS["Sample company (6 people)"]();
+renderRows(); recompute();
+</script>
+</body>
+</html>

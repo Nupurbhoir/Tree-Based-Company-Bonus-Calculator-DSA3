@@ -265,4 +265,3 @@ The page is a JavaScript port of the algorithm for demonstration; the graded, fu
 ---
 
 *References: Cormen et al., Introduction to Algorithms ("planning a company party" exercise); Dasgupta, Papadimitriou, Vazirani, Algorithms (independent sets in trees).*
-# Tree-Based-Company-Bonus-Calculator-DSA3

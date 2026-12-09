@@ -1,0 +1,12 @@
+# compiled programs
+cpp/bonus_calculator
+cpp/test_bonus
+cpp/test_san
+*.o
+*.exe
+# old Python draft (not part of the submission)
+python_version_old/
+__pycache__/
+# editor / OS files
+.DS_Store
+.vscode/

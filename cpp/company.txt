@@ -1,0 +1,7 @@
+6
+1 CEO 10 -
+2 CTO 8 1
+3 CFO 7 1
+4 Dev1 6 2
+5 Dev2 5 2
+6 Accountant 9 3
